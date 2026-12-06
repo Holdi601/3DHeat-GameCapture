@@ -177,6 +177,18 @@ def _telemetry(args: argparse.Namespace) -> int:
         written = rally.run(args.out, game=args.game, port=port, surface=args.surface)
         print(f"\n{len(written)} stages written to {args.out}")
         return 0
+    if args.game == "acc" and (args.broadcast or args.setup_broadcasting):
+        from .telemetry import accbroadcast
+
+        port = args.port if args.port != 5300 else accbroadcast.DEFAULT_PORT
+        if args.setup_broadcasting:
+            print(f"{accbroadcast.config_path()}: {accbroadcast.configure(port=port, password=args.password)}")
+            if not args.broadcast:
+                return 0
+        print(f"asking ACC's broadcasting interface on port {port} for every car, one file per session, into {args.out}. Ctrl+C to stop.")
+        written = accbroadcast.run(args.out, port=port, password=args.password)
+        print(f"\n{len(written)} sessions written to {args.out}")
+        return 0
     if args.game != "forza":
         from .telemetry import kunos
 
@@ -636,6 +648,17 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="ac, acc, acevo, acrally: one heat3d-lap file per lap instead of one heat3d-session file per session",
     )
+    p.add_argument(
+        "--broadcast",
+        action="store_true",
+        help="acc: every car of the session (or of a replay playing in the game) from ACC's broadcasting interface, with names and car models",
+    )
+    p.add_argument(
+        "--setup-broadcasting",
+        action="store_true",
+        help="acc: switch the broadcasting interface on in ACC's broadcasting.json (backed up first; restart ACC after)",
+    )
+    p.add_argument("--password", default="asd", help="acc --broadcast: the connection password in broadcasting.json (ACC's default: asd)")
     p.add_argument("--install", action="store_true", help="beamng / trackmania: copy the mod or plugin into the game's folder first")
     p.add_argument("--configure", default=None, help="wrc: the game's telemetry config.json to switch the packet on in (backed up first)")
     p.add_argument(

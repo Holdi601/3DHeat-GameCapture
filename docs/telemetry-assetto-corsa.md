@@ -187,6 +187,46 @@ samples (and five or more): a page whose layout is not what the recorder expects
 other cars rather than wrong ones. AC's graphics page holds the player's car only, so an AC
 session has no `others`. The games' pages name no other driver.
 
+## ACC: every car, from the broadcasting interface
+
+```bash
+python -m heat3d_capture telemetry --game acc --setup-broadcasting       # once; then restart ACC
+python -m heat3d_capture telemetry --game acc --broadcast -o laps
+```
+
+ACC publishes a UDP interface for broadcasting and race-control apps (protocol version 4 of the
+Broadcasting SDK, which ships with the "Assetto Corsa Competizione Dedicated Server" tool on Steam). It
+sends every car of the session - in a live session and while a replay plays in the game - so this is the
+way to get the other cars with their names, and every car of a saved replay: play the replay in ACC while
+the recorder runs.
+
+1. Once: `--setup-broadcasting` writes `updListenerPort` 9000 and the connection password `asd` (ACC's own
+   default) into `Documents/Assetto Corsa Competizione/Config/broadcasting.json`, keeping the file's other
+   settings and its UTF-16 text, after a backup (`broadcasting.json.heat3d-backup`). Restart ACC.
+   `--port` and `--password` choose others.
+2. Start ACC and a session (or a replay), then the recorder. It prints `registered with the game`.
+3. Ctrl+C when done. One `heat3d-session` file per session (or per pass through a replay; winding a
+   replay back starts a new file): `<date>_acc_all-cars_session.json`.
+
+The recorder registers, asks for the entry list and the track, and sends nothing else - no camera, HUD or
+replay commands. Every message is kept whole in `<date>_acc_broadcasting.raw.parquet` beside it.
+
+**What each car gets**, 10 times a second (the interface's `msRealtimeUpdateInterval`, 100 ms): `x`, `y`,
+`z`, `yaw`, `speed` (m/s), `gear` (-1 reverse, 0 neutral), `lapFraction` (the interface's spline position),
+`racePosition`, `inPitLane`. Each car's run is cut where its lap count goes up; a lap that started at the
+line is `complete`, with the game's lap time, its three sectors (`sectorsMs`) and `valid`. Each lap names
+its car: `id` (the shared memory's `carModel` name for the interface's car model number), `name` (the
+current driver), `raceNumber`, `team`, `cup` and `drivers`.
+
+**The frame.** The interface gives world X and Y only. When the 3DHeat levels folder (`HEAT3D_LEVELS`)
+holds the track's course card from the ACC tool (`assetto-corsa-competizione/courses/<track>.course.json`),
+each of the eight ways of laying X and Y on the ground is tried, the one that puts at least 80 % of the
+on-track samples within 20 m of the racing line is taken (`"frame": "course"`), and each sample's height
+is the racing line's under it. Without a card, or when no way fits, X and Y are written as `x` and `z`
+with height 0 and `"frame": "broadcast"`.
+
+Not yet run against the live game.
+
 ## The lap file
 
 Each lap in a session file, and each file `--per-lap` writes, is a `heat3d-lap` document.

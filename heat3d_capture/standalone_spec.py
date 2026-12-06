@@ -27,6 +27,9 @@ def _laps(game: str):
 def _record(game_key: str):
     def argv(v: dict, levels: Path) -> list[str]:
         game = (v.get("game") or game_key).strip().lower()
+        if game == "acc-all":
+            # ACC's broadcasting interface: switched on in broadcasting.json first (a no-op once it is).
+            return [TOOL, "telemetry", "--game", "acc", "--broadcast", "--setup-broadcasting", "-o", v["out"]]
         return [TOOL, "telemetry", "--game", game, "-o", v["out"]]
 
     return argv
@@ -63,11 +66,12 @@ SPEC = Spec(
         Task(
             "assetto", "Record Assetto Corsa laps (Windows)",
             [Input("game", "Game", "choice", default="acc", choices=[
-                ("acc", "Assetto Corsa Competizione"), ("ac", "Assetto Corsa"), ("acevo", "Assetto Corsa EVO"),
+                ("acc", "Assetto Corsa Competizione"), ("acc-all", "Assetto Corsa Competizione: every car, also from a replay"),
+                ("ac", "Assetto Corsa"), ("acevo", "Assetto Corsa EVO"),
                 ("acrally", "Assetto Corsa Rally")]),
              Input("out", "Where the laps go", "folder", default=_laps("assetto"))],
             _record("acc"),
-            help="read from the game's shared memory while it runs; drive, then Stop",
+            help="read from the game's shared memory while it runs; drive, then Stop. ACC every car: start ACC again after the first time, then play a session or a replay",
             kind="live", action="Start recording",
         ),
         Task(

@@ -52,7 +52,8 @@ options:
 ```text
 usage: heat3d_capture telemetry [-h] [-o OUT] [--port PORT] [--forward FORWARD]
                                 [--game {forza,ac,acc,acevo,acrally,wrc,dirtrally2,dirtrally,dirt4,rbr,beamng,trackmania}]
-                                [--per-lap] [--install] [--configure CONFIGURE]
+                                [--per-lap] [--broadcast] [--setup-broadcasting]
+                                [--password PASSWORD] [--install] [--configure CONFIGURE]
                                 [--surface {tarmac,loose,snow,ice,mixed}]
 
 options:
@@ -67,6 +68,12 @@ options:
                         Openplanet plugin's files (see docs/games.md)
   --per-lap             ac, acc, acevo, acrally: one heat3d-lap file per lap instead of one
                         heat3d-session file per session
+  --broadcast           acc: every car of the session (or of a replay playing in the game) from
+                        ACC's broadcasting interface, with names and car models
+  --setup-broadcasting  acc: switch the broadcasting interface on in ACC's broadcasting.json
+                        (backed up first; restart ACC after)
+  --password PASSWORD   acc --broadcast: the connection password in broadcasting.json (ACC's
+                        default: asd)
   --install             beamng / trackmania: copy the mod or plugin into the game's folder first
   --configure CONFIGURE
                         wrc: the game's telemetry config.json to switch the packet on in (backed

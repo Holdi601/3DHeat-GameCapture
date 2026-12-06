@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+
+- ACC: every car of a session from the game's broadcasting interface (`telemetry --game acc --broadcast`):
+  each car's laps with its driver's name, race number, team and car model (the shared memory's `carModel`
+  name, as the ACC tool's car file keys it), position, heading, speed, gear and place, 10 times a second.
+  It works while a replay plays in the game too, so a saved replay played back in ACC gives every car of it.
+  The recorder only registers and asks for the entry list and the track; it sends no commands.
+  `--setup-broadcasting` switches the interface on in ACC's `broadcasting.json` (backed up first).
+- The interface gives X and Y only: with the track's course card from the ACC tool in the levels folder, the
+  way they lie on the course is found from the data and the heights come from the racing line.
+
 ## 1.4.0
 
 - `plugin.json`: the manifest 3DHeat's Games page reads to know what this tool does, which games it is
