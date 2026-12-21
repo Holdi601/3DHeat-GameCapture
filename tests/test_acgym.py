@@ -127,5 +127,7 @@ def test_a_run_writes_credited_laps_and_an_index(tmp_path):
     assert any(f.endswith("-AI-SAC-eval-best.session.json") for f in files) and files[0].startswith("Ks-Test-Layout-A/")
     human = next(e for e in index["recordings"] if e["type"] == "human")
     assert human["file"].endswith("-AB-stint1.session.json") and human["conditions"]["airTempC"] == 26
+    # An episode's conditions, where its samples carry them.
+    assert next(e for e in index["recordings"] if e["file"].endswith("-AI-SAC.session.json"))["conditions"] is None
     # A second run leaves what is there.
     assert acgym.run(tmp_path / "in", out) == 0

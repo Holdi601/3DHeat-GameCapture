@@ -375,6 +375,7 @@ def document(r: Recording) -> dict:
         doc["conditions"] = conditions(doc)
     else:
         doc = episode(*_rows(r.path), steer_lock=lock)
+        doc["conditions"] = conditions(doc) or None
         stamp = re.match(r"(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)(\d\d)", r.path.name)
         if stamp:
             doc["recordedAt"] = f"{stamp[1]}-{stamp[2]}-{stamp[3]}T{stamp[4]}:{stamp[5]}:{stamp[6]}"
