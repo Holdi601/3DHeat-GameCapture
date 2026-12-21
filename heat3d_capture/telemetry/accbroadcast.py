@@ -41,7 +41,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from .lapfile import RawLog
+from .lapfile import RawLog, named
 
 PROTOCOL_VERSION = 4
 DEFAULT_PORT = 9000
@@ -343,7 +343,7 @@ class Recording:
         self.folder = Path(folder)
         self.levels = levels
         self.started = started
-        self.path = self.folder / f"{started}_acc_all-cars_session.json"
+        self.path: Path | None = None  # named when first written: by then the track and session are known
         self.cars: dict[int, CarTrack] = {}
         self.entries: dict[int, dict] = {}
         self.track: dict = {}
@@ -449,7 +449,9 @@ class Recording:
         doc = self.document()
         if doc is None:
             return None
-        self.folder.mkdir(parents=True, exist_ok=True)
+        if self.path is None:
+            self.path = named(self.folder, f"{self.started}_acc_all-cars_session", ".json", "acc", {**doc, "car": None})
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
         tmp.replace(self.path)

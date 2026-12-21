@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0
+
+- A lap or session of a game that tells its track is named by what it is: `<Map>/<Map>_<Mode>_<Type>[_<Event>-<Year>][_<TeamA>-vs-<TeamB>]_[<date>-]<id>`, for example
+  `Monza/Monza_Race_ferrari-488-gt3_2026-11-20-20-15-03-acc-session.json`. Sorted by name, the matches that belong together
+  stand together, so a group is picked and loaded in one go. `_` stands only between the fields; what a file does not say is
+  `unknown-mode` or `unknown-type`, never a guess; event and teams are there only when the file names them.
+
 ## 1.5.0
 
 - ACC: every car of a session from the game's broadcasting interface (`telemetry --game acc --broadcast`):

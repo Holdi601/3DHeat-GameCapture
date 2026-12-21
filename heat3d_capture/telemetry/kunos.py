@@ -48,7 +48,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from .lapfile import RawLog, clean
+from .lapfile import RawLog, clean, named
 
 WHEELS = ("FL", "FR", "RL", "RR")
 
@@ -729,8 +729,11 @@ def lap_filename(lap: KLap, game: str) -> str:
 
 def write(lap: KLap, folder: Path, *, game: str, track: str | None, car: str | dict | None, info: dict | None = None) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / lap_filename(lap, game)
     doc = document(lap, game=GAME_NAMES[game], track=track, car=car, info=info)
+    told = {"track": track, "layout": (info or {}).get("layout"), "car": car,
+            "sessionType": SESSION_TYPES.get(game, {}).get((info or {}).get("session"))}
+    path = named(folder, lap_filename(lap, game)[: -len(".lap.json")], ".lap.json", game, told)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
     return path
 
@@ -806,7 +809,9 @@ class Session:
         self.laps: list[KLap] = []
         self.others = OtherCars()
         stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-        self.path = folder / f"{stamp}_{game}_session.json"
+        self.path = named(folder, f"{stamp}_{game}_session", ".json", game, {
+            **{k: self.info.get(k) for k in ("track", "layout", "car")},
+            "sessionType": SESSION_TYPES.get(game, {}).get(self.info.get("session"))})
 
     def add(self, lap: KLap) -> None:
         self.laps.append(lap)
@@ -836,7 +841,7 @@ class Session:
     def write(self) -> Path | None:
         if not self.laps:
             return None
-        self.folder.mkdir(parents=True, exist_ok=True)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(self.document(), separators=(",", ":")), encoding="utf-8")
         tmp.replace(self.path)

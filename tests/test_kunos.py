@@ -339,7 +339,7 @@ def test_the_recorder_writes_one_session_file(tmp_path, monkeypatch):
 
     monkeypatch.setattr(kunos.time, "sleep", sleep)
     written = kunos.run(tmp_path, game="acc")
-    sessions = [p for p in written if p.name.endswith("_session.json")]
+    sessions = [p for p in written if p.name.endswith("-session.json")]
     assert len(sessions) == 1
     doc = json.loads(sessions[0].read_text(encoding="utf-8"))
     assert doc["track"] == "monza" and len(doc["laps"]) == 3

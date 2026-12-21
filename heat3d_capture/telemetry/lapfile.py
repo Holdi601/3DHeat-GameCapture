@@ -133,6 +133,19 @@ def document(run: Run, *, game: str, meta: dict, track: str | None = None, car: 
     }
 
 
+def named(folder: Path, source: str, ending: str, game: str, doc: dict) -> Path:
+    """
+    Where a lap or session goes: `<Track>/<Track>_<Session>_<Type>_<date>-<time>...` (match_name.py) when the game told
+    the track, else `source` in the folder itself. `ending`: `.lap.json`, `.session.json`.
+    """
+    if not doc.get("track"):
+        return folder / f"{source}{ending}"
+    from ..match_name import describe
+
+    n = describe(game, source, {k: doc.get(k) for k in ("track", "layout", "session", "sessionType", "car", "carClass", "weather")})
+    return folder / n.map / f"{n}{ending}"
+
+
 def write(run: Run, folder: str | Path, *, game: str, meta: dict, track: str | None = None, car: dict | None = None) -> Path:
     """Write a run; the file name carries the game, the time and the run's length."""
     folder = Path(folder)
@@ -141,7 +154,8 @@ def write(run: Run, folder: str | Path, *, game: str, meta: dict, track: str | N
     stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     kind = "stage" if meta.get("discipline") == "rally" else "lap"
     tag = "" if run.complete else "_partial"
-    path = folder / f"{game}_{stamp}_{kind}{run.number}_{doc['lap']['seconds']:.3f}s{tag}.json"
+    path = named(folder, f"{game}_{stamp}_{kind}{run.number}_{doc['lap']['seconds']:.3f}s{tag}", ".json", game, doc)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
     return path
 
