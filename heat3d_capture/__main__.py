@@ -262,6 +262,31 @@ def _laps(args: argparse.Namespace) -> int:
     return 0
 
 
+def _motec(args: argparse.Namespace) -> int:
+    """MoTeC logs (`.ld`, with their `.ldx`) as sessions of laps for the Race tab."""
+    from .telemetry import motec
+
+    files = [p for source in args.logs for p in motec.find(source)]
+    if not files or not any(p.is_file() for p in files):
+        print(f"no MoTeC log (.ld) at {', '.join(map(str, args.logs))}", file=sys.stderr)
+        return 2
+    failed = 0
+    for path in files:
+        try:
+            motec.convert(path, args.out, track=args.track, layout=args.layout, steer_lock=args.steer_lock, keep_partial=not args.whole_laps)
+        except (motec.Unreadable, OSError) as exc:
+            failed += 1
+            print(f"{path.name}: {exc}", file=sys.stderr)
+    return 1 if failed else 0
+
+
+def _acgym(args: argparse.Namespace) -> int:
+    """The AssettoCorsaGym dataset, downloaded by the user, as sessions of laps for the Race tab."""
+    from .telemetry import acgym
+
+    return acgym.run(args.dataset, args.out, only=args.only, force=args.force)
+
+
 def _hud(args: argparse.Namespace) -> int:
     """
     Read a game's HUD out of the player's own recording, after the match.
@@ -673,6 +698,25 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(run=_telemetry)
 
     p = sub.add_parser(
+        "motec",
+        help="MoTeC logs (.ld, .ldx beside them) of any racing game into laps for the viewer's Race tab, when the log says where the car was",
+    )
+    p.add_argument("logs", type=Path, nargs="+", help=".ld files, or folders of them")
+    p.add_argument("-o", "--out", type=Path, default=Path("laps"), help="folder for the session files")
+    p.add_argument("--track", default=None, help="the track's id, where the log names it differently from the extracted track")
+    p.add_argument("--layout", default=None, help="the track's layout (a log does not name it), e.g. layout_gp")
+    p.add_argument("--steer-lock", type=float, default=None, help="the steering wheel's angle at full lock, degrees; without it the most the log used")
+    p.add_argument("--whole-laps", action="store_true", help="leave out laps that were not driven from line to line")
+    p.set_defaults(run=_motec)
+
+    p = sub.add_parser("acgym", help="the AssettoCorsaGym dataset (Hugging Face, CC BY 4.0), as you downloaded it, into laps for the viewer's Race tab")
+    p.add_argument("dataset", type=Path, help="the folder that holds data_sets")
+    p.add_argument("-o", "--out", type=Path, default=Path("assetto-corsa-gym"), help="folder for the session files")
+    p.add_argument("--only", default=None, help="only recordings whose path contains this, e.g. monza/dallara_f317")
+    p.add_argument("--force", action="store_true", help="convert again what is there already")
+    p.set_defaults(run=_acgym)
+
+    p = sub.add_parser(
         "laps", help="read a recorded lap library, and write out one course"
     )
     p.add_argument(
@@ -912,7 +956,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     # The verbs that take no video: the existence check below is about the
     # recording a reconstruction reads, and these do not read one.
-    if args.verb in ("route", "laps", "telemetry", "locate"):
+    if args.verb in ("route", "laps", "telemetry", "motec", "acgym", "locate"):
         return args.run(args)
     if not args.video.exists():
         print(f"no such file: {args.video}", file=sys.stderr)

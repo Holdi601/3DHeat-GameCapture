@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0
+
+- `motec`: MoTeC i2 logs (`.ld`, with the laps from the `.ldx` beside them) as `heat3d-session` files for the
+  Race analysis tab: every channel with its unit, laps to the millisecond, `valid` and `tyresOut` per lap, what never
+  changed under `constants` and `conditions`, the position from `Car Coord` or GPS. A log without a position is
+  refused with that reason. Also a task in the standalone window ("Convert MoTeC logs (.ld)").
+- `acgym`: the AssettoCorsaGym dataset (CC BY 4.0, credited in every file written): human and MPC laps from its
+  MoTeC logs, agents' episodes from its `.pkl` and `.csv` files cut into laps, the driver from the recording's
+  folder, an `index.json` of every lap.
+- `safepickle`: reads a Python pickle's numbers, lists, dicts and numpy arrays without running anything in it;
+  every other instruction stops the read.
+
 ## 1.6.1
 
 - A scan placed by Forza's telemetry says in the file that it lies in Forza's own, left-handed world

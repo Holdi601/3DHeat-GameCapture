@@ -92,6 +92,14 @@ SPEC = Spec(
             kind="live", action="Start recording",
         ),
         Task(
+            "motec", "Convert MoTeC logs (.ld)",
+            [Input("logs", "The folder with the logs", "folder"),
+             Input("out", "Where the laps go", "folder", default=_laps("motec"))],
+            lambda v, levels: [TOOL, "motec", v["logs"], "-o", v["out"]],
+            help="laps recorded for MoTeC i2, for example with Assetto Corsa's ACTI app; the log must say where the car was (ACC's own do not)",
+            action="Convert",
+        ),
+        Task(
             "laps", "Convert a course from an FH Companion lap library",
             [Input("course", "The course's name (loosely matched)", "text"),
              Input("out", "Where the route and table go", "folder", default=_laps("forza"))],

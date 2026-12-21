@@ -132,6 +132,8 @@ Or double-click `scan.bat`, which checks what is missing and asks before install
 | `telemetry` | records every channel, a lap file per lap | [Telemetry recorders](https://holdi601.github.io/3DHeat-GameCapture/telemetry.html) |
 | `route` | records a Forza lap's positions only | [Commands](https://holdi601.github.io/3DHeat-GameCapture/commands.html#route) |
 | `laps` | reads an FH Companion lap library, writes one course | [Commands](https://holdi601.github.io/3DHeat-GameCapture/commands.html#laps) |
+| `motec` | converts MoTeC logs (`.ld` + `.ldx`) into session files for the Race analysis tab | [MoTeC logs](https://holdi601.github.io/3DHeat-GameCapture/telemetry-motec.html) |
+| `acgym` | converts the AssettoCorsaGym dataset (CC BY 4.0) into session files | [MoTeC logs and the AssettoCorsaGym dataset](https://holdi601.github.io/3DHeat-GameCapture/telemetry-motec.html#the-assettocorsagym-dataset) |
 | `reconstruct` | solves a recording offline into a `.glb` | [Offline reconstruction](https://holdi601.github.io/3DHeat-GameCapture/reconstruction-offline.html) |
 | `hud` | own actions, deaths, minimap track and kill feed from a recording | [Reading the HUD](https://holdi601.github.io/3DHeat-GameCapture/hud-video.html) |
 | `locate build/frames/train/refmap/minimap/eval` | where each frame of a recording was taken (experimental: places few real frames so far) | [Locating frames](https://holdi601.github.io/3DHeat-GameCapture/locate.html) |
@@ -149,6 +151,8 @@ python -m heat3d_capture telemetry --game beamng --install -o laps
 python -m heat3d_capture route -o lap --seconds 600
 python -m heat3d_capture laps                                                 # list the courses
 python -m heat3d_capture laps "<course>" -o out/course
+python -m heat3d_capture motec "<folder with .ld logs>" -o laps
+python -m heat3d_capture acgym "<AssettoCorsaGym download>" -o laps
 python -m heat3d_capture reconstruct "<recording>.mp4" -o level.glb
 python -m heat3d_capture hud "<recording>.mp4" --game bf6 --player <name> -o out/match
 python -m heat3d_capture locate build level.glb -o level.db

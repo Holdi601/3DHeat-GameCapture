@@ -141,6 +141,15 @@ Frostbite's obfuscated table form is *detected and declined*: no file on hand us
 it, and implementing a format with nothing to check it against produces something
 that looks like support and is not.
 
+### Datasets the converters read - the `acgym` verb
+
+`acgym` reads the "AssettoCorsaGym Dataset" by Adrian Remonda et al.
+([huggingface.co/datasets/dasgringuen/assettoCorsaGym](https://huggingface.co/datasets/dasgringuen/assettoCorsaGym)),
+licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Nothing of it is in this
+repository; the user downloads it. Every file `acgym` writes carries the dataset's name, authors,
+link and licence and says that it was converted, so files passed on keep the attribution the
+licence asks for. The tests use made-up files only.
+
 ## Games
 
 Nothing from a game is shipped or redistributed: no game assets, no game code, no
@@ -162,6 +171,7 @@ we respond quickly and remove anything on request.
 - [ReShade forum, depth buffer detection](https://reshade.me/forum/general-discussion/4083-depth-buffer-detection-modifications?start=1200) — multiplayer depth disabling
 - [facebook/VGGT-1B-Commercial](https://huggingface.co/facebook/VGGT-1B-Commercial) — gated; access is granted per account, so it cannot be a default
 - [Oodle Data Compression](http://www.radgametools.com/oodle.htm) — proprietary, no redistributable build, hence found rather than bundled
+- [AssettoCorsaGym Dataset](https://huggingface.co/datasets/dasgringuen/assettoCorsaGym) — CC BY 4.0
 - [Review of Feed-forward 3D Reconstruction: DUSt3R to VGGT](https://arxiv.org/abs/2507.08448)
 
 This document is a record of what the licences say. It is not legal advice, and

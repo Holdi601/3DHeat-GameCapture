@@ -13,15 +13,19 @@ pages explain each command step by step; this page lists every option and column
 ### `python -m heat3d_capture`
 
 ```text
-usage: heat3d_capture [-h] {route,telemetry,laps,reconstruct,hud,locate} ...
+usage: heat3d_capture [-h] {route,telemetry,motec,acgym,laps,reconstruct,hud,locate} ...
 
 Reconstruct a level from a recording.
 
 positional arguments:
-  {route,telemetry,laps,reconstruct,hud,locate}
+  {route,telemetry,motec,acgym,laps,reconstruct,hud,locate}
     route               record a lap's positions from the game's telemetry, and nothing else
     telemetry           record every telemetry channel, one file per lap (the Assetto Corsa games:
                         per session), for the viewer's Race tab
+    motec               MoTeC logs (.ld, .ldx beside them) of any racing game into laps for the
+                        viewer's Race tab, when the log says where the car was
+    acgym               the AssettoCorsaGym dataset (Hugging Face, CC BY 4.0), as you downloaded
+                        it, into laps for the viewer's Race tab
     laps                read a recorded lap library, and write out one course
     reconstruct         solve a recording offline and write a .glb
     hud                 read the player's own actions, deaths and minimap track, and the kill
@@ -81,6 +85,43 @@ options:
   --surface {tarmac,loose,snow,ice,mixed}
                         rally games: the stage's surface, written into each file; without it the
                         file names none and the viewer works it out
+```
+
+### `python -m heat3d_capture motec`
+
+```text
+usage: heat3d_capture motec [-h] [-o OUT] [--track TRACK] [--layout LAYOUT]
+                            [--steer-lock STEER_LOCK] [--whole-laps]
+                            logs [logs ...]
+
+positional arguments:
+  logs                  .ld files, or folders of them
+
+options:
+  -h, --help            show this help message and exit
+  -o, --out OUT         folder for the session files
+  --track TRACK         the track's id, where the log names it differently from the extracted
+                        track
+  --layout LAYOUT       the track's layout (a log does not name it), e.g. layout_gp
+  --steer-lock STEER_LOCK
+                        the steering wheel's angle at full lock, degrees; without it the most the
+                        log used
+  --whole-laps          leave out laps that were not driven from line to line
+```
+
+### `python -m heat3d_capture acgym`
+
+```text
+usage: heat3d_capture acgym [-h] [-o OUT] [--only ONLY] [--force] dataset
+
+positional arguments:
+  dataset        the folder that holds data_sets
+
+options:
+  -h, --help     show this help message and exit
+  -o, --out OUT  folder for the session files
+  --only ONLY    only recordings whose path contains this, e.g. monza/dallara_f317
+  --force        convert again what is there already
 ```
 
 ### `python -m heat3d_capture laps`

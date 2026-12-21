@@ -50,6 +50,7 @@ and the modules in [`heat3d_capture/telemetry/`](https://github.com/Holdi601/3DH
 | `beamng` | BeamNG.drive | `heat3d` protocol mod, UDP | 4460 | start line (`LineSplitter`) | `beamng` | [BeamNG.drive](telemetry-beamng.md) |
 | `trackmania` | Trackmania (2020) | Openplanet plugin, CSV files | - | per run, in the plugin | `trackmania` | [Trackmania](telemetry-trackmania.md) |
 | - | iRacing | its own `.ibt` files, read by the viewer | - | the sim's lap counter | `iracing` | [iRacing](telemetry-iracing.md) |
+| - | MoTeC i2 logs (`.ld`, `.ldx`) of any sim, the AssettoCorsaGym dataset | converted by `motec` / `acgym` | - | the `.ldx` beacons or the log's lap clock | the sim's, `assetto-corsa` for ACTI logs | [MoTeC logs](telemetry-motec.md) |
 
 ## Status
 
