@@ -211,6 +211,9 @@ class ForzaPoseSource:
     worked on vision alone must not be stopped because a port was busy.
     """
 
+    #: Whose world its poses, and what is placed by them, lie in (`write_glb`).
+    game = "forza"
+
     def __init__(self, *, port: int = 5300, host: str = "127.0.0.1"):
         self.port = port
         self.host = host

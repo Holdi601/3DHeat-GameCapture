@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+- A scan placed by Forza's telemetry says in the file that it lies in Forza's own, left-handed world
+  (`asset.extras.game`), so the viewer turns it the right way round together with the laps.
+
 ## 1.6.0
 
 - A lap or session of a game that tells its track is named by what it is: `<Map>/<Map>_<Mode>_<Type>[_<Event>-<Year>][_<TeamA>-vs-<TeamB>]_[<date>-]<id>`, for example

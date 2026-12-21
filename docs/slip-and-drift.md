@@ -110,6 +110,7 @@ Where a lap has `yaw` but no `yawRate`, it is the change in yaw over the neighbo
 ## Handedness
 
 Where a game's world is left-handed - Forza's is - a course comes out mirrored in a
-right-handed viewer; the laps' own steering and suspension give it away. The recorders do not
+right-handed viewer. The 3DHeat viewer turns Forza's as it loads; for other games the laps' own
+steering and suspension give it away. The recorders do not
 change handedness: a Z-up world (BeamNG) is turned to Y-up by a rotation, which keeps it, and
 everything else is written as sent.

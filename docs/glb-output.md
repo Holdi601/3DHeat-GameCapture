@@ -38,7 +38,8 @@ scan. `asset.generator` is `heat3d-capture-scan`.
   (one unit is a centimetre), so a reader working in metres, such as [`locate`](locate.md), takes
   it at its true size. A scan placed by Forza telemetry is the exception
   in handedness: it stays in the game's own world, Y up and left-handed, exactly as the lap files
-  are, so the laps recorded over it land on it. When a scan's scale was found on a later keyframe
+  are, so the laps recorded over it land on it. It says so with `asset.extras.game` = `"forza"`, by which
+  the viewer turns it the right way round as it does the laps. When a scan's scale was found on a later keyframe
   ([Scale](reconstruction-pose.md#scale)), that factor is folded into the scale written.
 - `COLOR_0` is read by the viewer, which shades the ground with it when its Background / level panel's
   *Captured colour* switch is on (off by default).

@@ -278,3 +278,21 @@ class TestGroundOnALaterFrame:
             calibrator.offer(np.zeros((HEIGHT, WIDTH), np.float32))
         assert calibrator.gave_up and calibrator.tried == 3
         assert "relative, not metres" in calibrator.note
+
+    def test_a_scan_placed_by_the_game_says_so(self, tmp_path):
+        import json
+        import struct
+
+        from heat3d_capture.pose.telemetry_pose import ForzaPoseSource
+
+        def said(source):
+            r = Reconstructor(intrinsics(), voxel=0.25, camera_height=None, pose_source=source)
+            directions = np.random.default_rng(2).normal(size=(60_000, 3))
+            directions /= np.linalg.norm(directions, axis=1, keepdims=True)
+            r.volume.integrate(directions * 3.0)
+            raw = r.export(tmp_path / "s.glb", name="s").read_bytes()
+            return json.loads(raw[20 : 20 + struct.unpack_from("<I", raw, 12)[0]])["asset"].get("extras")
+
+        # The source is not started: only what it says of itself is asked.
+        assert said(ForzaPoseSource()) == {"game": "forza"}
+        assert said(None) is None

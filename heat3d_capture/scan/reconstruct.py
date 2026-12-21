@@ -407,6 +407,8 @@ class Reconstructor:
             parts,
             scale=METRES_TO_VIEWER * self.metres_per_unit,
             generator="heat3d-capture-scan",
+            # Placed by the game's telemetry it lies in the game's own world.
+            game=getattr(self.pose_source, "game", None),
         )
         if self.state.marked:
             write_marks(written, [m * self.metres_per_unit for m in self.state.marked])

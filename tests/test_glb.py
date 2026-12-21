@@ -101,6 +101,15 @@ def test_says_how_many_metres_a_unit_is(tmp_path):
     assert "extras" not in read_glb(plain)[0]
 
 
+def test_says_whose_world_it_lies_in(tmp_path):
+    # The viewer turns a level of Forza's left-handed world; one placed by sight alone says no game.
+    pos, idx = quad(size=10.0)
+    said = write_glb(tmp_path / "f.glb", [Part("ground", "floor", pos, idx)], game="forza")
+    assert read_glb(said)[0]["asset"]["extras"] == {"game": "forza"}
+    plain = write_glb(tmp_path / "p.glb", [Part("ground", "floor", pos, idx)])
+    assert "extras" not in read_glb(plain)[0]["asset"]
+
+
 def test_position_accessor_carries_min_and_max(tmp_path):
     # Required by the specification, and the viewer derives its camera framing
     # from the bounds, so an absent min/max is not a cosmetic omission.

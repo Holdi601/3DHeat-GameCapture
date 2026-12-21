@@ -47,8 +47,9 @@ the heading against the path. Whether the car is in the air comes from its
 wheels' contact, loads or suspension.
 
 Where a game's world is left-handed - Forza's is - the course comes out
-mirrored in a right-handed viewer; the laps' own steering and suspension give
-it away. Games whose handedness is undocumented
+mirrored in a right-handed viewer. The 3DHeat viewer turns Forza's laps and
+courses as it loads them; for other games the laps' own steering and
+suspension give it away. Games whose handedness is undocumented
 (RBR, BeamNG, Trackmania) are handled the same way: measured, not assumed.
 
 Beyond the driving channels, the recorders keep what each game adds: the AC

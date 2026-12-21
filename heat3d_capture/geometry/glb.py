@@ -189,12 +189,17 @@ def write_glb(
     scale: float = METRES_TO_VIEWER,
     generator: str = "heat3d-capture",
     unit_metres: float | None = 1.0 / METRES_TO_VIEWER,
+    game: str | None = None,
 ) -> Path:
     """
     Write `parts` as a GLB the viewer will classify from its labels.
 
     `unit_metres` is how many metres one written unit is, stored as the file's
     `extras.unit_metres`; None (or 1) leaves it out.
+
+    `game` is said (`asset.extras.game`) when the parts lie in that game's own
+    world: Forza's is left-handed, and the viewer turns such a level, and the
+    game's laps, the right way round by it.
 
     Returns the path written, so a caller can log it without rebuilding it.
     """
@@ -318,7 +323,7 @@ def write_glb(
         nodes.append({"name": part.label, "mesh": len(meshes) - 1})
 
     gltf: dict = {
-        "asset": {"version": "2.0", "generator": generator},
+        "asset": {"version": "2.0", "generator": generator, **({"extras": {"game": game}} if game else {})},
         "scene": 0,
         "scenes": [{"nodes": list(range(len(nodes)))}],
         "nodes": nodes,
