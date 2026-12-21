@@ -123,6 +123,8 @@ def test_a_run_writes_credited_laps_and_an_index(tmp_path):
         assert doc["credits"] == acgym.CREDIT and doc["driver"]["type"] == e["type"]
         # The name in the logs never leaves them.
         assert "Some Name" not in text and "Some" not in e["file"]
+    files = sorted(e["file"] for e in index["recordings"] if e["type"] == "ai")
+    assert any(f.endswith("-AI-SAC-eval-best.session.json") for f in files) and files[0].startswith("Ks-Test-Layout-A/")
     human = next(e for e in index["recordings"] if e["type"] == "human")
     assert human["file"].endswith("-AB-stint1.session.json") and human["conditions"]["airTempC"] == 26
     # A second run leaves what is there.

@@ -415,7 +415,9 @@ def conditions(doc: dict) -> dict:
 def source_name(r: Recording, doc: dict) -> str:
     """The id in a file's name: day and time, the recording's driver, the stint."""
     at = (doc.get("recordedAt") or r.id[:8]).replace("T", "-").replace(":", "-")
-    return "-".join(x for x in (at, KINDS[r.kind] if r.kind != "mpc" else "", r.driver, r.stint if r.path.suffix.lower() == ".ld" else "") if x)
+    # A log's stint; an episode's place in its run (`eval-best`), its time being in `at` already.
+    part = r.stint if r.path.suffix.lower() == ".ld" else r.stint.rpartition("-")[0]
+    return "-".join(x for x in (at, KINDS[r.kind] if r.kind != "mpc" else "", r.driver, part) if x)
 
 
 def index_entry(r: Recording, target: Path, out: Path, doc: dict) -> dict:
