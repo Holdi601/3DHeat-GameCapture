@@ -26,6 +26,8 @@ from typing import Any
 
 import numpy as np
 
+from .. import heat3d_check
+
 #: Columns in this order; anything else a row carries follows.
 COLUMNS = (
     "time", "event", "x", "y", "z", "player", "team", "session", "heading", "dir_x", "dir_y", "dir_z",
@@ -84,6 +86,8 @@ def write_table(path: Path, rows: list[dict[str, Any]], *, game: str, scale: flo
     meta = dict(table.schema.metadata or {})
     meta[b"heat3d"] = json.dumps(hints).encode("utf-8")
     table = table.replace_schema_metadata(meta)
+    # Does the table hold a whole track? The verdict goes in the footer, as from every 3DHeat converter.
+    table = heat3d_check.stamp(table, None, game, rules=heat3d_check.session_rules("z"))
     path.parent.mkdir(parents=True, exist_ok=True)
     pq.write_table(table, path)
     return path

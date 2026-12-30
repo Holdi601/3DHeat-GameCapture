@@ -25,6 +25,7 @@ from typing import Callable, Iterator
 
 import numpy as np
 
+from .. import heat3d_check
 from .camera import direction
 from .database import open_db
 from .profiles import GameProfile
@@ -1285,6 +1286,8 @@ def write_table(
     meta = dict(table.schema.metadata or {})
     meta[b"heat3d"] = json.dumps(hints).encode("utf-8")
     table = table.replace_schema_metadata(meta)
+    # Does the table hold a whole track? The verdict goes in the footer, as from every 3DHeat converter.
+    table = heat3d_check.stamp(table, None, game, rules=heat3d_check.session_rules("y"))
     path.parent.mkdir(parents=True, exist_ok=True)
     pq.write_table(table, path)
     return path

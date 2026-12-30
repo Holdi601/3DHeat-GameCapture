@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Every conversion checks itself: are the units there, inside the map, moving at a plausible speed,
+  for the whole length, with their kills? The answer, `good` or `incomplete` with the reason, is in the
+  table's footer (`heat3d_check`), in the match document (`selfCheck.check`) and on one `HEAT3D_CHECK` line per file
+  (https://github.com/Holdi601/3DHeat/blob/main/docs/converters.md#the-verdict).
+
 ## 1.7.0
 
 - `motec`: MoTeC i2 logs (`.ld`, with the laps from the `.ldx` beside them) as `heat3d-session` files for the
