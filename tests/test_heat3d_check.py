@@ -194,3 +194,58 @@ def test_a_session_recorded_while_playing(up):
     assert v["verdict"] == "good" and v["game"] == "somegame", v["reasons"]
     still = match(people=("me",), kills=(), speed=0)
     assert failed(hc.check(still, None, "somegame", rules=hc.session_rules("z"))) == ["moving"]
+
+
+# --- laps ---------------------------------------------------------------------------------------------------------------
+
+def _lap(n: int = 600, **lap) -> dict:
+    """A made-up circle driven at 40 m/s, ten samples a second."""
+    import math
+
+    r = 40.0 * n / 10 / (2 * math.pi)
+    a = [2 * math.pi * i / n for i in range(n + 1)]
+    return {"format": "heat3d-lap", "game": "made-up", "lap": {"number": 1, "seconds": n / 10, "complete": True, **lap},
+            "channels": {"time": [i / 10 for i in range(n + 1)], "x": [500 + r * math.cos(v) for v in a], "y": [0.0] * (n + 1),
+                         "z": [r * math.sin(v) for v in a], "speed": [40.0] * (n + 1)}}
+
+
+def _bad(lap: dict) -> list[str]:
+    return [c["id"] for c in hc.check_lap(lap)["checks"] if c["ok"] is False]
+
+
+def test_a_whole_lap_is_good():
+    v = hc.check_lap(_lap())
+    assert (v["verdict"], v["reasons"], v["unknown"], v["game"]) == ("good", [], [], "made-up")
+
+
+def test_a_part_of_a_lap_is_said_not_blamed():
+    v = hc.check_lap(_lap(complete=False, seconds=950.0))  # the lap began before the recorder did
+    assert (v["verdict"], v["unknown"]) == ("good", ["lap"])
+
+
+def test_what_is_wrong_with_a_lap():
+    lap = _lap()
+    lap["channels"] = {k: v[:300] + v[330:] for k, v in lap["channels"].items()}
+    assert _bad(lap) == ["duration"]  # three seconds nobody recorded
+    lap = _lap()
+    lap["channels"]["x"][300] += 900
+    assert _bad(lap) == ["speed"]
+    lap = _lap()
+    lap["channels"]["speed"] = [70.0] * 601
+    assert _bad(lap) == ["speed"]
+    assert _bad(_lap(seconds=90.0)) == ["duration"]
+    lap = _lap()
+    lap["channels"]["x"] = [None] * 100 + lap["channels"]["x"][100:]
+    assert "positions" in _bad(lap)
+    assert _bad({"lap": {}, "channels": {"time": [0, 1]}}) == ["positions"]
+
+
+def test_a_session_gets_a_verdict_per_lap(tmp_path):
+    import json
+
+    doc = {"format": "heat3d-session", "game": "made-up", "laps": [_lap(), _lap(seconds=90.0)]}
+    hc.stamp_lap(doc)
+    assert [x["selfCheck"]["check"]["verdict"] for x in doc["laps"]] == ["good", "incomplete"]
+    f = tmp_path / "a.session.json"
+    f.write_text(json.dumps(doc), encoding="utf-8")
+    assert hc.files([tmp_path]) == [f] and hc.check_file(f)["verdict"] == "incomplete"

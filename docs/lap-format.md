@@ -179,6 +179,10 @@ with `"game": "forza-horizon"` and `meta.slip = "peak"`; that reader is in the v
 here. iRacing laps (read from `.ibt` in the viewer) carry `"game": "iracing"`, which is not in
 the list of recorder `game` values above because no recorder writes it.
 
+`selfCheck.check` says whether the lap is whole: `{"verdict": "good" | "incomplete", "reasons": [...], "checks": [...]}`
+([how it is read](https://github.com/Holdi601/3DHeat/blob/main/docs/converters.md#laps-and-arma-missions)).
+A session file has it in each of its laps.
+
 See [Lap and stage splitting](lap-splitting.md) for how `lap.number`, `lap.seconds` and
 `lap.complete` are decided, and [Slip, drift and derived channels](slip-and-drift.md) for
 what the viewer derives from these channels.

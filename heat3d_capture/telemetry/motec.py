@@ -42,6 +42,7 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .. import heat3d_check
 from .lapfile import UNITS, WHEELS, named
 
 MARKER = 0x40
@@ -474,7 +475,7 @@ def convert(path: str | Path, out: str | Path, *, track: str | None = None, layo
 def write(doc: dict, target: Path) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(target.name + ".tmp")
-    tmp.write_text(json.dumps(doc, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+    tmp.write_text(json.dumps(heat3d_check.stamp_lap(doc), separators=(",", ":"), allow_nan=False), encoding="utf-8")
     tmp.replace(target)
     return target
 

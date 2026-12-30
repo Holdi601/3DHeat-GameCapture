@@ -45,6 +45,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterable
 
+from .. import heat3d_check
 from .forza import (
     DASH_BLOCK_LENGTH,
     FM_DASH_LENGTH,
@@ -370,7 +371,7 @@ def write_lap(lap: Lap, folder: str | Path, *, layout: str = "") -> Path:
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / lap_filename(lap)
-    path.write_text(json.dumps(lap.document(game=game_for(layout), layout=layout), separators=(",", ":")), encoding="utf-8")
+    path.write_text(json.dumps(heat3d_check.stamp_lap(lap.document(game=game_for(layout), layout=layout)), separators=(",", ":")), encoding="utf-8")
     return path
 
 

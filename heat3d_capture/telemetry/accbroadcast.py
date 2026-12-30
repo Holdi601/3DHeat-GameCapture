@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from .. import heat3d_check
 from .lapfile import RawLog, named
 
 PROTOCOL_VERSION = 4
@@ -453,7 +454,7 @@ class Recording:
             self.path = named(self.folder, f"{self.started}_acc_all-cars_session", ".json", "acc", {**doc, "car": None})
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
+        tmp.write_text(json.dumps(heat3d_check.stamp_lap(doc), separators=(",", ":")), encoding="utf-8")
         tmp.replace(self.path)
         return self.path
 

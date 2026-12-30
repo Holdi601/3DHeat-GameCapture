@@ -17,7 +17,7 @@ replay itself announces (roster, scoreboard, length, result: the match document)
 positions counts as incomplete. A tool that deletes originals reads the footer and deletes only on `good`.
 
 This file is the same in every converter. Its home is 3DHeat's tools/extractor-kit/check; change it there and copy it
-with `python tools/extractor-kit/check/sync_check.py`. By itself it checks files written earlier, changing nothing:
+with `python tools/extractor-kit/check/sync_check.py`. By itself it checks files written earlier, recorded laps (`check_lap`) too, changing nothing:
 
     python heat3d_check.py [--json] <file or folder> ...
 """
@@ -35,7 +35,7 @@ from typing import Any, Iterable
 
 KEY = "heat3d_check"
 VERSION = 1
-KIT = "1.0"
+KIT = "1.1"
 
 #: Without an answer to these a match never counts as good.
 REQUIRED = ("people", "positions", "moving")
@@ -718,6 +718,91 @@ def stamp_file(path: str | Path, game: str, doc: dict[str, Any] | None = None, f
     return verdict
 
 
+# --- laps -------------------------------------------------------------------------------------------------------------
+
+#: Faster than this between two samples no car goes (m/s).
+CAR = 170.0
+#: Samples of a lap are at most this far apart (s): more is a stretch the recorder missed.
+GAP = 0.5
+
+
+def check_lap(lap: dict[str, Any]) -> dict[str, Any]:
+    """The verdict on one recorded lap or stage (a `heat3d-lap` document): one car, its samples and the lap's time."""
+    import numpy as np
+
+    checks: list[dict[str, Any]] = []
+
+    def add(id_: str, ok: bool | None, text: str, value: Any = None, expected: Any = None) -> None:
+        c: dict[str, Any] = {"id": id_, "ok": ok, "text": text}
+        checks.append({**c, **({"value": value} if value is not None else {}),
+                       **({"expected": expected} if expected is not None else {})})
+
+    def channel(name: str) -> Any:
+        v = (lap.get("channels") or {}).get(name)
+        return np.array([np.nan if x is None else x for x in v], dtype=float) if v else None
+
+    try:
+        t, x, y, z, speed = (channel(c) for c in ("time", "x", "y", "z", "speed"))
+        head = lap.get("lap") or {}
+        if t is None or x is None or z is None or not len(t) == len(x) == len(z):
+            add("positions", False, "The lap has no positions.", 0)
+        else:
+            fine = np.isfinite(t) & np.isfinite(x) & np.isfinite(z) & ~((x == 0) & (z == 0))
+            share = float(fine.mean())
+            add("positions", share >= 0.99, f"{len(t):,} positions." if share == 1 else
+                f"{1 - share:.1%} of {len(t):,} positions are empty.", round(share, 4), 1)
+            up = np.nan_to_num(y[fine]) if y is not None and len(y) == len(t) else np.zeros(int(fine.sum()))
+            tt = t[fine]
+            dt = np.diff(tt)
+            dist = np.sqrt(np.diff(x[fine]) ** 2 + np.diff(z[fine]) ** 2 + np.diff(up) ** 2)
+            path = float(dist.sum())
+            add("moving", path >= 50, f"The car drove {path:,.0f} m." if path >= 50 else "The car does not move.",
+                round(path, 1))
+            jumps = int((dist > CAR * np.maximum(dt, 0.02) + 2).sum())
+            gauge = 0.0
+            if speed is not None and len(speed) == len(t):
+                v = np.nan_to_num(speed[fine])
+                gauge = float(((v[1:] + v[:-1]) / 2 * np.clip(dt, 0, None)).sum())
+            if jumps:
+                add("speed", False, f"The car jumps {jumps} times.", jumps, 0)
+            elif gauge > 200 and path > 200 and abs(path - gauge) > 0.1 * gauge:
+                add("speed", False, f"The positions give {path:,.0f} m, the speedometer {gauge:,.0f} m.",
+                    round(path), round(gauge))
+            else:
+                add("speed", True, "The way driven fits the speed." if gauge > 200 else "Speeds are plausible.")
+            span = float(tt[-1] - tt[0]) if len(tt) else 0.0
+            hole = float(dt.max()) if len(dt) else 0.0
+            told = _num(head.get("seconds"))
+            if len(dt) and float(dt.min()) < 0:
+                add("duration", False, "The time runs backwards in the middle of the lap.", round(span, 2))
+            elif hole > max(GAP, 5 * float(np.median(dt)) if len(dt) else 0):
+                add("duration", False, f"{hole:.1f} s of the lap are missing in the middle.", round(span, 2), told)
+            elif told and head.get("complete") and abs(told - span) > max(1.0, 0.02 * told):
+                add("duration", False, f"Positions cover {span:.1f} of {told:.1f} s.", round(span, 2), told)
+            else:
+                add("duration", True, f"{span:.1f} s covered.", round(span, 2), told)
+            add("lap", True if head.get("complete") else None, "The whole lap." if head.get("complete") else
+                "Only a part of a lap: it was not driven or not recorded from line to line.")
+    except Exception as e:  # noqa: BLE001  a check that fails must not cost the lap, and must not say good
+        add("check", False, f"The check itself failed: {type(e).__name__}: {e}")
+    reasons = [c["text"] for c in checks if c["ok"] is False]
+    return {"v": VERSION, "verdict": "incomplete" if reasons else "good", "reasons": reasons,
+            "unknown": [c["id"] for c in checks if c["ok"] is None], "checks": checks,
+            "game": str(lap.get("game") or "lap"), "kit": KIT}
+
+
+def stamp_lap(doc: dict[str, Any]) -> dict[str, Any]:
+    """The same document (a lap, or a session of laps) with each lap's verdict in its `selfCheck.check`; without one
+    where numpy is not installed (a recorder runs without it)."""
+    try:
+        import numpy  # noqa: F401
+    except ImportError:
+        return doc
+    for lap in doc.get("laps") or [doc]:
+        lap.setdefault("selfCheck", {})["check"] = check_lap(lap if lap.get("game") else {**lap, "game": doc.get("game")})
+    return doc
+
+
 def _open(path: Path) -> list[tuple[Any, dict | None, str]]:
     """The main tables of a file (`.parquet`, or the members of a `.3dheat`) with their document and game."""
     import pyarrow.parquet as pq
@@ -783,7 +868,7 @@ def files(paths: Iterable[str | Path]) -> list[Path]:
     for p in map(Path, paths):
         if p.is_dir():
             found += sorted(f for f in p.rglob("*") if f.suffix.lower() in (".parquet", ".3dheat")
-                            and not SIDECAR.search(f.name))
+                            and not SIDECAR.search(f.name) or f.name.endswith((".lap.json", ".session.json")))
         else:
             found.append(p)
     return found
@@ -792,6 +877,17 @@ def files(paths: Iterable[str | Path]) -> list[Path]:
 def check_file(path: str | Path, game: str = "") -> dict[str, Any]:
     """Checks a file written earlier, changing nothing."""
     worst: dict[str, Any] | None = None
+    if Path(path).suffix.lower() == ".json":
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+        if doc.get("format") not in ("heat3d-lap", "heat3d-session"):
+            raise ValueError("no recorded lap")
+        for lap in doc.get("laps") or [doc]:
+            v = check_lap(lap if lap.get("game") else {**lap, "game": doc.get("game")})
+            if worst is None or (worst["verdict"] == "good" and v["verdict"] != "good"):
+                worst = v
+        if worst is None:
+            raise ValueError("no lap in it")
+        return worst
     for f, doc, g in _open(Path(path)):
         v = check(f.read(), doc, game or g)
         if worst is None or (worst["verdict"] == "good" and v["verdict"] != "good"):

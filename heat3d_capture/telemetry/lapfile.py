@@ -30,6 +30,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from .. import heat3d_check
+
 WHEELS = ("FL", "FR", "RL", "RR")
 
 #: Units the viewer's channel table stores, for the file's own record.
@@ -156,7 +158,7 @@ def write(run: Run, folder: str | Path, *, game: str, meta: dict, track: str | N
     tag = "" if run.complete else "_partial"
     path = named(folder, f"{game}_{stamp}_{kind}{run.number}_{doc['lap']['seconds']:.3f}s{tag}", ".json", game, doc)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
+    path.write_text(json.dumps(heat3d_check.stamp_lap(doc), separators=(",", ":")), encoding="utf-8")
     return path
 
 

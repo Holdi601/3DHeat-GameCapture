@@ -6,6 +6,9 @@
   for the whole length, with their kills? The answer, `good` or `incomplete` with the reason, is in the
   table's footer (`heat3d_check`), in the match document (`selfCheck.check`) and on one `HEAT3D_CHECK` line per file
   (https://github.com/Holdi601/3DHeat/blob/main/docs/converters.md#the-verdict).
+- Every recorded lap says whether it is whole (`selfCheck.check` in the lap, or in each lap of a session): positions
+  there, the way driven fits the speed, no stretch missing in the middle, the length fits the game's lap time. A lap
+  not driven or recorded from line to line is said to be a part, not blamed.
 
 ## 1.7.0
 
