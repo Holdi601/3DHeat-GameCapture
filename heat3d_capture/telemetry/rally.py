@@ -402,7 +402,12 @@ class StageSplitter:
         done: list[Run] = []
         if clock <= 0 or (self.current is not None and clock < self.last_clock - 0.5):
             # Back at the start: a restart, or the next stage. A run cut short
-            # is kept as a partial one, if it went anywhere.
+            # is kept as a partial one, if it went anywhere. A clock that starts
+            # again as the lap count goes up is the next lap (rallycross).
+            if finished and self.current is not None:
+                if not self.current.complete:
+                    self._finish(seconds, self.last_clock, done)
+                self.current, finished = None, False
             done.extend(self._abandon())
             self.last_clock = clock
             if clock <= 0:
@@ -415,11 +420,14 @@ class StageSplitter:
             return done
         self.current.frames.append({**frame, "time": clock})
         if finished:
-            self.current.complete = True
-            self.current.seconds = seconds if seconds and seconds > 0 else clock
-            if self.current.metres >= self.minimum:
-                done.append(self.current)
+            self._finish(seconds, clock, done)
         return done
+
+    def _finish(self, seconds: float | None, clock: float, done: list[Run]) -> None:
+        self.current.complete = True
+        self.current.seconds = seconds if seconds and seconds > 0 else clock
+        if self.current.metres >= self.minimum:
+            done.append(self.current)
 
     def _abandon(self) -> list[Run]:
         run, self.current = self.current, None
@@ -514,7 +522,10 @@ class RallyRecorder:
                 length > 0 and f[DR["total_laps"]] <= 1 and f[DR["lap_distance"]] >= 0.999 * length
             )
             last = f[DR["last_lap_time"]]
+            before = self.splitter.current
             runs = self.splitter.feed(frame, f[DR["lap_time"]], finished, last if last > 0 else None)
+            if self.splitter.current is not before:
+                self.laps_at_start = laps
             v = math.sqrt(sum(c * c for c in f[DR["velocity"] : DR["velocity"] + 3]))
             if f[DR["speed"]] > 10 and abs(v - f[DR["speed"]]) > 0.2 * f[DR["speed"]]:
                 self._warn("dirt-speed", "velocity and speed disagree - is extradata set to 3?")

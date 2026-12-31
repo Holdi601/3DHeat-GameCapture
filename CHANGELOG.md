@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1
+
+- **DiRT rallycross: every lap is a lap.** Only a part of the first lap was kept, the laps after it were missing. (Everything
+  the game sent is in the `.raw.parquet` beside the laps.)
+
 ## 1.8.0
 
 - **Every recorded lap says whether it is whole.** A lap with a missing stretch, or one not driven from line to

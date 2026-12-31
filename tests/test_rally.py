@@ -6,6 +6,8 @@ import json
 import math
 import struct
 
+import pytest
+
 from heat3d_capture.telemetry import rally
 
 
@@ -136,6 +138,22 @@ def test_dirt_rally_2_stage(tmp_path):
     assert ch["wheelSurfaceSpeed.RL"][5] == ch["speed"][5] * 1.2
     assert ch["brakeTemp.FL"][0] == 102.0
     assert ch["rpm"][0] == 6500.0
+
+
+@pytest.mark.parametrize("late", [0, 1])
+def test_rallycross_laps_are_each_a_lap_whether_the_clock_starts_again_with_the_count_or_after_it(tmp_path, late):
+    rec = rally.RallyRecorder(tmp_path, game="dirtrally2", raw=False)
+    times = [40.0, 38.0, 39.0]
+    for k, seconds in enumerate(times):
+        for i in range(1, 80):
+            t = seconds * i / 80
+            # The count (and the last lap's time) of the lap before comes with the first packet of this one, or one before it.
+            rec.feed(dirt_packet(lap_time=t, distance=900.0 * i / 80, length=0.0, laps_completed=float(k + (i == 79 and late)),
+                                 last_lap=times[k] if i == 79 and late else times[k - 1] if k else 0.0))
+    rec.close()
+    laps = [json.loads(p.read_text(encoding="utf-8"))["lap"] for p in rec.written]
+    whole = [x["seconds"] for x in laps if x["complete"]]
+    assert whole == times if late else whole == times[:2]
 
 
 def rbr_packet(*, t: float, y: float, steps: int, distance_to_end: float) -> bytes:
