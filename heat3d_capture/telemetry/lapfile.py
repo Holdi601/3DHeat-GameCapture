@@ -162,6 +162,14 @@ def write(run: Run, folder: str | Path, *, game: str, meta: dict, track: str | N
     return path
 
 
+def covers(span: float, seconds: float) -> bool:
+    """
+    Whether samples over `span` seconds are the whole of a lap the game timed at `seconds`: a recording begun in the
+    middle of a lap has only its end, under the time of the whole. The bounds are `heat3d_check.check_lap`'s.
+    """
+    return seconds - span <= max(1.0, 0.02 * seconds)
+
+
 def dot(a: tuple[float, float, float], b: tuple[float, float, float]) -> float:
     return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 

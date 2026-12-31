@@ -134,6 +134,23 @@ def test_every_car_on_the_course_frame(tmp_path):
     assert ch["speed"][0] == pytest.approx(50.0) and ch["gear"][0] == 4
 
 
+def test_each_lap_has_who_drove_it_also_after_they_changed_seats_or_left(tmp_path):
+    listener = ab.Listener(tmp_path / "out", levels=tmp_path / "none", log=lambda *_: None)
+    people = [{"first": n, "last": "Example", "short": n[:3], "category": 1, "nationality": 1} for n in ("Ann", "Bo")]
+    listener.feed(ab.TRACK_DATA, {"track": "testring", "meters": 1000}, 0.0)
+    listener.feed(*ab.decode(realtime(0.0)), 0.0)
+    listener.feed(ab.ENTRY_LIST_CAR, {"car": 4, "model": 30, "team": "T", "raceNumber": 9, "cup": 0, "currentDriver": 0, "nationality": 1, "drivers": people}, 0.0)
+    for k in range(1, 60):
+        listener.feed(*ab.decode(realtime(k * 100.0)), k / 10)
+        _, u = ab.decode(car_update(4, k, 0.0, laps=k // 30, spline=(k % 30) / 30))
+        listener.feed(ab.REALTIME_CAR_UPDATE, {**u, "driver": k // 30}, k / 10)
+    listener.feed(ab.ENTRY_LIST_CAR, {"car": 4, "model": 30, "team": "T", "raceNumber": 9, "cup": 0, "currentDriver": 1, "nationality": 1, "drivers": people}, 6.0)
+    listener.feed(ab.ENTRY_LIST, {"connectionId": 7, "cars": []}, 6.0)
+    listener.close()
+    doc = json.loads(listener.written[0].read_text(encoding="utf-8"))
+    assert [l["car"]["name"] for l in doc["laps"]] == ["Ann Example", "Bo Example"]
+
+
 def test_without_a_course_the_file_says_so(tmp_path):
     listener = ab.Listener(tmp_path / "out", levels=tmp_path / "none", log=lambda *_: None)
     _drive(listener, laps=1.3)

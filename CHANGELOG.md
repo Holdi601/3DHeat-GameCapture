@@ -4,6 +4,10 @@
 
 - **DiRT rallycross: every lap is a lap.** Only a part of the first lap was kept, the laps after it were missing. (Everything
   the game sent is in the `.raw.parquet` beside the laps.)
+- **A lap recorded from its middle on is a part.** In Forza, Assetto Corsa and ACC it was called whole, with the time of
+  the whole lap, when the recorder was started while driving.
+- **ACC, every car: each lap has the name of who drove it.** In a team race all laps of a car had the last driver's name,
+  and a car that had left the race lost its names.
 
 ## 1.8.0
 

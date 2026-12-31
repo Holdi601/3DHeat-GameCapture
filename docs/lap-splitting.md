@@ -39,7 +39,9 @@ For each decoded packet:
 3. If no lap is open, one opens with the packet's `lapNumber`.
 4. If `lapNumber` differs from the open lap's, the open lap is **closed as complete**; its
    `seconds` is the game's `lastLap` when that is positive. A lap closed this way is written
-   whatever its length. A new lap opens.
+   whatever its length. A new lap opens. A lap the recording began in the middle of (its
+   samples cover over 1 s and over 2% less than `lastLap`) is written as incomplete, with the
+   time of what was recorded.
 5. The packet is appended.
 
 The recorder also flushes when no packet has arrived for 2 seconds of wall-clock time (the
@@ -57,7 +59,8 @@ and last lap time.
 - The first sample opens a lap numbered with the current `completedLaps`.
 - When `completedLaps` changes, the open lap closes. It is **complete**, with
   `seconds = last lap ms / 1000` (if positive), only if the counter went up by exactly 1 - a
-  jump back to 0 (a session restart) or by several closes it as incomplete.
+  jump back to 0 (a session restart) or by several closes it as incomplete, and so does a
+  recording begun in the middle of the lap (as for Forza above).
 - A closed lap is written only if it has samples and at least 300 m of driven path.
 - Flush keeps the open lap if it has more than one sample and at least 300 m.
 

@@ -37,6 +37,7 @@ import os
 import socket
 import struct
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -319,7 +320,7 @@ def find_card(track: str, levels: str | Path | None = None) -> Path | None:
 @dataclass
 class CarTrack:
     index: int
-    samples: list[tuple] = field(default_factory=list)  # (t, wx, wy, yaw, kmh, gear, spline, laps, position, location)
+    samples: list[tuple] = field(default_factory=list)  # (t, wx, wy, yaw, kmh, gear, spline, laps, position, location, driver)
     laps: dict[int, dict] = field(default_factory=dict)  # lap count reached -> the lap the game reported for it
     last_count: int | None = None
     _reached: tuple[int, float] | None = None
@@ -328,7 +329,7 @@ class CarTrack:
         if self.samples and t <= self.samples[-1][0]:
             return  # the same moment again (several car updates per realtime update)
         self.samples.append((t, u["worldX"], u["worldY"], u["yaw"], u["kmh"], u["gear"], u["spline"], u["laps"],
-                             u["position"], u["location"]))
+                             u["position"], u["location"], u.get("driver", 0)))
         if self.last_count is not None and u["laps"] == self.last_count + 1:
             self._reached = (u["laps"], t)
         # The finished lap's time may come an update after the count: the last one within 3 s of it counts.
@@ -363,11 +364,13 @@ class Recording:
                if s[9] == 1]
         return find_frame(pts, line), line, card
 
-    def car_info(self, index: int) -> dict:
+    def car_info(self, index: int, driver: int | None = None) -> dict:
+        """The car, named after who drove: `driver` of its team, else who is in it now."""
         e = self.entries.get(index, {})
         model = CAR_MODELS.get(e.get("model")) if e else None
         drivers = e.get("drivers") or []
-        cur = drivers[e.get("currentDriver", 0)] if drivers and e.get("currentDriver", 0) < len(drivers) else (drivers[0] if drivers else None)
+        at = e.get("currentDriver", 0) if driver is None else driver
+        cur = drivers[at] if drivers and at < len(drivers) else (drivers[0] if drivers else None)
         name = f"{cur['first']} {cur['last']}".strip() if cur else f"car {index}"
         info = {"name": name, "carIndex": index}
         if model:
@@ -384,7 +387,6 @@ class Recording:
             c = self.cars[index]
             if len(c.samples) < 2:
                 continue
-            car = self.car_info(index)
             cut = [0] + [i for i in range(1, len(c.samples)) if c.samples[i][7] != c.samples[i - 1][7]] + [len(c.samples)]
             for a, b in zip(cut, cut[1:]):
                 if b - a < 2:
@@ -396,7 +398,7 @@ class Recording:
                 ch = {"time": [], "x": [], "y": [], "z": [], "yaw": [], "speed": [], "gear": [], "lapFraction": [],
                       "racePosition": [], "inPitLane": []}
                 t0 = rows[0][0]
-                for t, wx, wy, yaw, kmh, gear, spline, _lapn, pos, loc in rows:
+                for t, wx, wy, yaw, kmh, gear, spline, _lapn, pos, loc, _driver in rows:
                     if frame is not None:
                         x, z = place(frame, wx, wy)
                         h = line.height(x, z)
@@ -419,6 +421,8 @@ class Recording:
                     lap["valid"] = not game_lap["invalid"]
                     if any(s is not None for s in game_lap["splits"]):
                         lap["sectorsMs"] = game_lap["splits"]
+                # Who drove most of the lap: a team's drivers take turns in one car.
+                car = self.car_info(index, Counter(row[10] for row in rows).most_common(1)[0][0])
                 laps.append({"format": "heat3d-lap", "version": 1, "game": GAME, "car": car, "lap": lap,
                              "meta": {"source": "acc-broadcasting", "discipline": "circuit"}, "channels": ch})
         if not laps:
@@ -482,7 +486,7 @@ class Listener:
         self._stamp += 1
         stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S") + (f"_{self._stamp}" if self._stamp > 1 else "")
         self.recording = Recording(self.out, started=stamp, levels=self.levels)
-        self.recording.entries = self.entries
+        self.recording.entries = dict(self.entries)  # its own: who has left the race is still who drove
         self.recording.track = self.track
 
     def close(self) -> None:
@@ -525,6 +529,8 @@ class Listener:
                     del self.entries[i]
         elif kind == ENTRY_LIST_CAR:
             self.entries[d["car"]] = d
+            if self.recording is not None:
+                self.recording.entries[d["car"]] = d
         elif kind == TRACK_DATA:
             if self.track.get("track") != d["track"]:
                 self.close()  # what was driven belongs to the old track

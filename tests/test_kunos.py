@@ -97,6 +97,18 @@ def test_laps_by_the_game_counter():
     assert laps[1].complete and laps[1].seconds == 20.944
 
 
+def test_a_lap_recorded_from_its_middle_on_is_a_part():
+    splitter = kunos.CounterSplitter()
+    laps = []
+    for frame in circle_frames(laps=2.2):
+        if frame["time"] < 10:
+            continue
+        lap_number = int(frame["time"] / (2 * math.pi * 100 / 30))
+        laps += splitter.feed(frame, lap_number, 20944 if lap_number else 0)
+    assert [lap.complete for lap in laps] == [False, True]
+    assert laps[0].seconds is None and laps[1].seconds == 20.944
+
+
 def test_writes_a_heat3d_lap(tmp_path):
     lap = kunos.KLap(number=1, frames=list(circle_frames(laps=1.0)), complete=True)
     path = kunos.write(lap, tmp_path, game="acc", track="Monza", car="Ferrari 296 GT3")

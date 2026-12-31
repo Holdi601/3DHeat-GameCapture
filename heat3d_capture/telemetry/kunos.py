@@ -49,7 +49,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .. import heat3d_check
-from .lapfile import RawLog, clean, named
+from .lapfile import RawLog, clean, covers, named
 
 WHEELS = ("FL", "FR", "RL", "RR")
 
@@ -493,8 +493,11 @@ class CounterSplitter:
             closing = self.current
             if laps == closing.number + 1:
                 closing.complete = True
-                if last_lap_ms > 0:
+                if last_lap_ms > 0 and closing.frames:
                     closing.seconds = last_lap_ms / 1000.0
+                    closing.complete = covers(closing.frames[-1]["time"] - closing.frames[0]["time"], closing.seconds)
+                    if not closing.complete:  # begun in the middle of the lap: the time of what was recorded
+                        closing.seconds = None
             if closing.frames and closing.metres >= self.minimum:
                 done.append(closing)
             self.current = KLap(number=laps)

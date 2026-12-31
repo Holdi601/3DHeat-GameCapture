@@ -131,6 +131,14 @@ class TestSplitting:
         assert done[0].complete and done[0].seconds == pytest.approx(52.103)
         assert done[0].number == 1 and len(done[0].frames) == 3
 
+    def test_a_lap_recorded_from_its_middle_on_is_a_part_with_the_time_of_what_was_recorded(self):
+        splitter = LapSplitter()
+        done = []
+        for frame in frames([(1, 30.0, 0.0, 900.0), (1, 52.0, 0.0, 1900.0), (2, 0.1, 52.103, 1905.0)]):
+            done += splitter.feed(frame)
+        (lap,) = (x.document()["lap"] for x in done)
+        assert lap["complete"] is False and lap["seconds"] == pytest.approx(22.0)
+
     def test_a_sprint_is_kept_when_the_race_stops(self):
         splitter = LapSplitter()
         for frame in frames([(0, 0.0, 0.0, 0.0), (0, 60.0, 0.0, 3000.0)]):
@@ -186,7 +194,7 @@ class TestRelay:
         recorder = FullRecorder(tmp_path, port=0)
         try:
             stamp = 1000
-            for lap, current, last, distance in [(1, 0.0, 0.0, 0.0), (1, 30.0, 0.0, 900.0), (2, 0.1, 50.5, 1905.0)]:
+            for lap, current, last, distance in [(1, 0.0, 0.0, 0.0), (1, 50.4, 0.0, 900.0), (2, 0.1, 50.5, 1905.0)]:
                 stamp += 16
                 recorder.feed(packet(lap=lap, current_lap=current, last_lap=last, distance=distance, timestamp=stamp))
         finally:
@@ -254,7 +262,7 @@ class TestEverythingKept:
         stranger = b"\x07" * 17
         laps = []
         stamp = 1000
-        for lap, current, last, distance in [(1, 0.0, 0.0, 0.0), (1, 30.0, 0.0, 900.0), (2, 0.1, 50.5, 1905.0)]:
+        for lap, current, last, distance in [(1, 0.0, 0.0, 0.0), (1, 50.4, 0.0, 900.0), (2, 0.1, 50.5, 1905.0)]:
             stamp += 16
             laps.append(packet(lap=lap, current_lap=current, last_lap=last, distance=distance, timestamp=stamp))
         recorder = FullRecorder(tmp_path, port=0)
@@ -277,7 +285,7 @@ class TestEverythingKept:
         recorder = FullRecorder(tmp_path, port=0, raw=False)
         try:
             stamp = 1000
-            for lap, current, last, distance in [(1, 0.0, 0.0, 0.0), (1, 30.0, 0.0, 900.0), (2, 0.1, 50.5, 1905.0)]:
+            for lap, current, last, distance in [(1, 0.0, 0.0, 0.0), (1, 50.4, 0.0, 900.0), (2, 0.1, 50.5, 1905.0)]:
                 stamp += 16
                 recorder.feed(packet(lap=lap, current_lap=current, last_lap=last, distance=distance, timestamp=stamp))
         finally:

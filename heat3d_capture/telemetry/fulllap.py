@@ -55,7 +55,7 @@ from .forza import (
     detect_layout,
     packet_kind,
 )
-from .lapfile import RawLog, clean
+from .lapfile import RawLog, clean, covers
 
 WHEELS = ("FL", "FR", "RL", "RR")
 
@@ -334,8 +334,11 @@ class LapSplitter:
         elif frame["lapNumber"] != self.current.number:
             closing = self.current
             closing.complete = True
-            if frame["lastLap"] > 0:
+            if frame["lastLap"] > 0 and closing.frames:
                 closing.seconds = frame["lastLap"]
+                closing.complete = covers(closing.frames[-1]["currentLap"] - closing.frames[0]["currentLap"], closing.seconds)
+                if not closing.complete:  # begun in the middle of the lap: the time of what was recorded
+                    closing.seconds = None
             if closing.frames:
                 done.append(closing)
             self.current = Lap(number=frame["lapNumber"])
