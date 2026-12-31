@@ -25,7 +25,7 @@ def test_recorder_tasks(tmp_path):
     assert tasks["rally"].argv({"game": " DiRT4 ", "out": "o"}, tmp_path)[3] == "dirt4"
     assert tasks["assetto"].argv({"game": "", "out": "o"}, tmp_path)[3] == "acc"
     out = tasks["beamng"].inputs[0].default(tmp_path)
-    assert out.replace("\\", "/").endswith("laps/beamng")
+    assert out.replace("\\", "/").endswith("converted/beamng")
     assert tasks["laps"].argv({"course": "c", "out": "o"}, tmp_path) == ["heat3d-capture", "laps", "c", "-o", "o"]
 
 

@@ -2,15 +2,18 @@
 
 ## 1.8.0
 
-**On Windows, and you use this program on its own (without the 3DHeat app)? Please download this version once by hand.**
-Versions before this one close when they try to update themselves, and stay the old version.
+- **Every recorded lap says whether it is whole.** A lap with a missing stretch, or one not driven from line to
+  line, is marked as a part.
+- **Laps show up in the Library by themselves.** A folder you chose yourself stays as it is, and laps recorded
+  before stay where they are.
+- **Every conversion tells you whether it is complete.** It looks for missing units, impossible positions and
+  missing kills, and says what is not right.
+- **Coming from 1.7.0 or older:** updating inside the old program does not work on Windows. Close it, click the file
+  that ends in `windows-x64.zip` under **Assets** on this page, unpack it into a new folder and start it from there.
+  Your settings stay. You do this only once: after that, updates install themselves. If you use the 3DHeat app, it
+  updates its tools for you.
 
-1. Close the program.
-2. Under **Assets** below, click the file that ends in `windows-x64.zip`.
-3. Unpack it into a new folder and start the program from there. Your settings stay; the old folder can go.
-
-You only do this once: from this version on, the program's own update works. Tools you installed in the 3DHeat app are
-updated by the app; there is nothing to do.
+### Details
 
 - Every conversion checks itself: are the units there, inside the map, moving at a plausible speed,
   for the whole length, with their kills? The answer, `good` or `incomplete` with the reason, is in the
