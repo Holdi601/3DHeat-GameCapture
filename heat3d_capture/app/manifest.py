@@ -28,6 +28,11 @@ game file they were made from count as `current` with `"untracked": true`
 A source whose size and time match the record is taken as unchanged, unless
 its time is within RACY_NS of the record (a file rewritten in the same tick
 keeps its time): then its hash decides.
+
+An extract is recorded only when its outputs can be installed (`broken_outputs`):
+a .glb must be a whole glTF 2.0 binary, any other file must not be empty. An
+output already in the levels folder that is empty or broken makes its entry
+`changed` (`"broken"` in the status says which file), so it is extracted again.
 """
 
 from __future__ import annotations
@@ -36,6 +41,7 @@ import datetime as _dt
 import hashlib
 import json
 import os
+import struct
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -44,10 +50,15 @@ from .spec import GameSpec, MapSource
 NAME = ".heat3d-extract.json"
 STATES = ("new", "changed", "outdated", "current", "missing")
 CONTENT = "content:"
+#: What the install's items were read from last time, and the items (`install_items`): `<levels>/.heat3d-status/<id>.items.json`.
+ITEMS_FILE = ".heat3d-status/{}.items.json"
 #: At most this many item ids per kind in `items.new` (the counts are always complete).
 ITEM_IDS = 50
 #: A source modified this close to (or after) its record is hashed even when size and time match.
 RACY_NS = 2_000_000_000
+#: A glTF binary starts "glTF", version 2, its total length; then its JSON chunk (length, type "JSON").
+GLB_MAGIC = b"glTF"
+GLB_JSON = 0x4E4F534A
 
 
 def entry_key(m: MapSource) -> str:
@@ -70,12 +81,118 @@ def older(a: str | None, b: str | None) -> bool:
     return x + (0,) * (w - len(x)) < y + (0,) * (w - len(y))
 
 
-def sha256(path: Path) -> str:
+#: Sources at least this big have their hash kept across runs (a game archive of 100 GB takes minutes to hash,
+#: once for every map recorded from it).
+HASH_CACHE_MIN = 64 << 20
+_HASHES: dict[str, str] = {}
+
+
+def hash_cache_file() -> Path:
+    """Where the hashes of big sources are kept: $HEAT3D_HASH_CACHE, else the data folder's cache."""
+    from .paths import data_dir
+
+    given = os.environ.get("HEAT3D_HASH_CACHE")
+    return Path(given) if given else data_dir() / "cache" / "source-hashes.json"
+
+
+def _hash_file(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def sha256(path: Path) -> str:
+    """A file's SHA-256. A big file's is kept by path, size and modification time (in this run, and on disk for
+    the next ones) unless it was modified within RACY_NS: a file that changes gets a new time, so a new hash."""
+    path = Path(path)
+    try:
+        st = path.stat()
+    except OSError:
+        return _hash_file(path)
+    key = f"{os.path.normcase(str(path.resolve()))}|{st.st_size}|{st.st_mtime_ns}"
+    if key in _HASHES:
+        return _HASHES[key]
+    import time
+
+    settled = st.st_mtime_ns < time.time_ns() - RACY_NS
+    keep = settled and st.st_size >= HASH_CACHE_MIN
+    cache_file = hash_cache_file()
+    cached: dict = {}
+    if keep:
+        try:
+            cached = json.loads(cache_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            cached = {}
+        got = cached.get(key) if isinstance(cached, dict) else None
+        if isinstance(got, str) and len(got) == 64:
+            _HASHES[key] = got
+            return got
+    digest = _hash_file(path)
+    if settled:
+        _HASHES[key] = digest
+    if keep:
+        try:
+            cached = json.loads(cache_file.read_text(encoding="utf-8"))  # another run may have added some
+        except (OSError, ValueError):
+            cached = {}
+        if not isinstance(cached, dict):
+            cached = {}
+        cached[key] = digest
+        try:
+            cache_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp = cache_file.with_name(f"{cache_file.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(cached, indent=0), encoding="utf-8")
+            os.replace(tmp, cache_file)
+        except OSError:
+            pass
+    return digest
+
+
+class BrokenOutput(ValueError):
+    """An extract wrote an output that cannot be installed: the map failed, nothing recorded."""
+
+
+def broken_output(path: Path, *, parse: bool = True) -> str | None:
+    """Why an output cannot be installed, or None (a folder or a missing file: None).
+
+    A .glb needs at least 20 bytes, the glTF magic, version 2, a header length equal to the file
+    size and a JSON chunk inside the file that parses (`parse=False`: the chunk is not read, for
+    status checks of many files). Any other file only must not be empty."""
+    p = Path(path)
+    try:
+        if not p.is_file():
+            return None
+        size = p.stat().st_size
+        if p.suffix.lower() != ".glb":
+            return None if size > 0 else "empty file"
+        if size < 20:
+            return "empty or broken glTF"
+        with open(p, "rb") as f:
+            head = f.read(20)
+            magic, version, length, clen, ctype = struct.unpack("<4sIIII", head)
+            if magic != GLB_MAGIC or version != 2 or length != size or ctype != GLB_JSON or clen > size - 20:
+                return "empty or broken glTF"
+            if parse:
+                json.loads(f.read(clen).decode("utf-8"))
+    except (OSError, ValueError, struct.error):  # unreadable, not UTF-8, not JSON
+        return "empty or broken glTF"
+    return None
+
+
+def broken_outputs(outputs, levels: Path | None = None, *, parse: bool = True) -> list[str]:
+    """`"<file>: <why>, not installed"` for every output `broken_output` refuses (file relative to `levels`)."""
+    bad = []
+    for o in outputs:
+        why = broken_output(Path(o), parse=parse)
+        if why:
+            try:
+                name = Path(o).resolve().relative_to(Path(levels).resolve()).as_posix()
+            except (TypeError, ValueError):
+                name = Path(o).name
+            bad.append(f"{name}: {why}, not installed")
+    return bad
 
 
 def _rel(path: Path, game: Path) -> str:
@@ -96,11 +213,15 @@ class MapState:
     kind: str = "map"
     #: Outputs exist without a manifest entry and look current by their times (not recorded).
     untracked: bool = False
+    #: Installed outputs that are empty or broken (`broken_outputs`): the entry reads `changed`.
+    broken: list[str] | None = None
 
     def as_json(self) -> dict:
         d = {"id": self.id, "title": self.title, "state": self.state, "extracted_version": self.extracted_version}
         if self.untracked:
             d["untracked"] = True
+        if self.broken:
+            d["broken"] = self.broken
         if self.kind != "map":
             d = {"id": self.id, "kind": self.kind, **{k: v for k, v in d.items() if k != "id"}}
         return d
@@ -140,6 +261,8 @@ class Manifest:
                 outs.append(Path(o).resolve().relative_to(Path(levels).resolve()).as_posix())
             except ValueError:
                 outs.append(Path(o).name)
+        for k in [k for k in self.entries if k.lower() == entry_key(m).lower() and k != entry_key(m)]:
+            del self.entries[k]  # the same map recorded under another case
         self.entries[entry_key(m)] = {
             "extractor_version": version,
             "game_build": build,
@@ -158,10 +281,23 @@ class Manifest:
             return MapState(m.id, m.title, state, version, m.note, m, kind)
 
         e = self.entries.get(entry_key(m))
+        if e is None:  # map ids compare in any case (`MP_Alps` is `mp_alps`)
+            key = entry_key(m).lower()
+            e = next((v for k, v in self.entries.items() if k.lower() == key), None)
+        need = g.output_version
+        if kind != "map":
+            own = (getattr(g, "content_output_versions", None) or {}).get(m.id)
+            if own and older(need, own):
+                need = own
         if e is None:
             outs = existing_outputs(g, out, m)
             if not outs:
                 return st("new")
+            bad = broken_outputs(outs, levels if levels is not None else Path(out).parent, parse=False)
+            if bad:
+                s = st("changed")
+                s.broken = bad
+                return s
             answer = None
             if g.adopt is not None:
                 try:
@@ -178,13 +314,19 @@ class Manifest:
                     self.dirty = True
                 except OSError:
                     pass
-                return st("outdated" if older(version, g.output_version) else "current", version)
+                return st("outdated" if older(version, need) else "current", version)
             if _outputs_newer(outs, m.sources):
                 s = st("current")
                 s.untracked = True
                 return s
             return st("outdated")
         version = e.get("extractor_version")
+        base = Path(levels) if levels is not None else Path(out).parent
+        bad = broken_outputs([base / o for o in e.get("outputs") or [] if isinstance(o, str)], base, parse=False)
+        if bad:
+            s = st("changed", version)
+            s.broken = bad
+            return s
         recorded = e.get("sources") or {}
         now = {_rel(s, game): s for s in m.sources}
         if set(recorded) != set(now):
@@ -202,7 +344,7 @@ class Manifest:
             # Touched: only the content says whether it changed.
             if stat.st_size != r.get("size") or sha256(s) != r.get("sha256"):
                 return st("changed", version)
-        if older(version, g.output_version):
+        if older(version, need):
             return st("outdated", version)
         return st("current", version)
 
@@ -280,7 +422,44 @@ def item_diff(install: dict[str, list[str]] | None, extracted: dict[str, list[st
             "new": new, "new_count": new_count, "gone_count": gone_count}
 
 
-def game_status(g: GameSpec, game: Path | None, levels: Path, extractor: str) -> dict:
+def install_items(g: GameSpec, game: Path, levels: Path, extractor: str, version: str, build: str | None,
+                  contents: list[MapSource]) -> dict[str, list[str]]:
+    """The items the install holds, read again only when the game or the tool changed: reading them parses the game's
+    whole item lists, which cost most of a check that found nothing new."""
+    seen = []
+    for s in sorted({str(s) for c in contents for s in c.sources}):
+        try:
+            st = os.stat(s)
+        except OSError:
+            continue
+        seen.append([s, st.st_size, st.st_mtime_ns])
+    if not seen and build is None:
+        return g.catalog_items(game) or {}  # nothing says whether it changed
+    key = hashlib.sha256(json.dumps([version, str(game), build, seen]).encode("utf-8")).hexdigest()
+    f = Path(levels) / ITEMS_FILE.format(extractor)
+    try:
+        kept = json.loads(f.read_text(encoding="utf-8"))
+        kept = kept if isinstance(kept, dict) else {}
+    except (OSError, ValueError):
+        kept = {}
+    last = kept.get(g.key)
+    if isinstance(last, dict) and last.get("key") == key and isinstance(last.get("items"), dict):
+        return last["items"]
+    items = {str(k): sorted({str(i) for i in v}) for k, v in (g.catalog_items(game) or {}).items()}
+    if not items:
+        return items
+    kept[g.key] = {"key": key, "items": items}
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(kept), encoding="utf-8")
+        os.replace(tmp, f)
+    except OSError:
+        pass
+    return items
+
+
+def game_status(g: GameSpec, game: Path | None, levels: Path, extractor: str, version: str = "") -> dict:
     """The state of every map of one game, as `status --json` reports it (plus the sources, for extract)."""
     out = Path(levels) / g.subdir if g.subdir else Path(levels)
     doc: dict = {"game": g.key, "label": g.label, "found": game is not None, "build": None, "maps": [],
@@ -288,6 +467,7 @@ def game_status(g: GameSpec, game: Path | None, levels: Path, extractor: str) ->
                  "items": item_diff({}, {}), "build_changed": False}
     states: list[MapState] = []
     cstates: list[MapState] = []
+    contents: list[MapSource] = []
     if game is not None:
         if g.build is not None:
             try:
@@ -298,9 +478,9 @@ def game_status(g: GameSpec, game: Path | None, levels: Path, extractor: str) ->
         if g.maps is not None:
             maps = g.maps(game)
             states = [man.state_of(game, m, g, out, build=doc["build"], levels=levels) for m in maps]
-            ids = {m.id for m in maps}
+            ids = {m.id.lower() for m in maps}
             for mid, e in sorted(man.entries.items()):
-                if mid not in ids and not mid.startswith(CONTENT):
+                if mid.lower() not in ids and not mid.startswith(CONTENT):
                     states.append(MapState(mid, mid, "missing", e.get("extractor_version")))
         if g.contents is not None:
             contents = [c for c in g.contents(game) if getattr(c, "kind", "map") != "map"]
@@ -312,7 +492,7 @@ def game_status(g: GameSpec, game: Path | None, levels: Path, extractor: str) ->
                     cstates.append(MapState(cid, cid, "missing", e.get("extractor_version"), kind=str(e.get("kind") or "content")))
         if g.catalog_items is not None:
             try:
-                install = g.catalog_items(game) or {}
+                install = install_items(g, game, Path(levels), extractor, version, doc["build"], contents)
                 done = (g.extracted_items(out) if g.extracted_items is not None else catalog_file_items(out)) or {}
                 doc["items"] = item_diff(install, done)
             except Exception as e:  # a catalogue that cannot be read: no item numbers, said why

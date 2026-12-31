@@ -21,7 +21,7 @@ TOOL = "heat3d-capture"
 
 
 def _laps(game: str):
-    return lambda levels: str(paths.data_dir() / "laps" / game)
+    return lambda levels: str(paths.converted_dir(game))
 
 
 def _record(game_key: str):
